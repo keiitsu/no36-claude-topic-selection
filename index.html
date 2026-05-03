@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>54jingyi · #36 用Claude生成100個選題</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;500;700;900&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --cream: #EDEAE3;
+  --dark: #2A2823;
+  --olive: #3D4F2A;
+  --olive-soft: rgba(61,79,42,0.85);
+
+  --on-cream: #2A2823;
+  --on-cream-dim: rgba(42,40,35,0.62);
+  --on-cream-mute: rgba(42,40,35,0.42);
+  --line-cream: rgba(42,40,35,0.14);
+  --line-cream-soft: rgba(42,40,35,0.07);
+
+  --on-dark: #F2EFE6;
+  --on-dark-dim: rgba(242,239,230,0.68);
+  --on-dark-mute: rgba(242,239,230,0.42);
+  --line-dark: rgba(242,239,230,0.18);
+  --line-dark-soft: rgba(242,239,230,0.08);
+}
+
+html, body {
+  background: #d8d4cb;
+  min-height: 100vh;
+  font-family: 'Noto Serif TC', serif;
+}
+
+body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 28px 20px;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* IG frame 預覽框 — 400×500 (4:5) */
+.ig-shell {
+  position: relative;
+  width: 400px;
+  height: 500px;
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 28px 60px rgba(0,0,0,0.22), 0 0 0 1px rgba(0,0,0,0.06);
+}
+
+.slide {
+  position: absolute;
+  inset: 0;
+  padding: 18px 22px 50px;
+  display: flex;
+  flex-direction: column;
+  opacity: 0;
+  transition: opacity 0.4s ease;
+  pointer-events: none;
+}
+
+.slide.active { opacity: 1; pointer-events: auto; }
+
+.slide.cream { background: var(--cream); color: var(--on-cream); }
+.slide.dark { background: var(--dark); color: var(--on-dark); }
+
+/* Header row（每張左上 @54jingyi） */
+.header-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 14px;
+}
+
+.handle {
+  font-family: 'Inter', sans-serif;
+  font-style: italic;
+  font-weight: 400;
+  font-size: 11px;
+  letter-spacing: 0.02em;
+}
+.cream .handle { color: var(--on-cream-dim); }
+.dark .handle { color: var(--on-dark-dim); }
+
+.eyebrow {
+  font-family: 'Inter', sans-serif;
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+}
+.cream .eyebrow { color: var(--on-cream-mute); }
+.dark .eyebrow { color: var(--on-dark-mute); }
+
+/* Titles */
+.h-cover {
+  font-family: 'Noto Serif TC', serif;
+  font-weight: 900;
+  font-size: 25px;
+  line-height: 1.42;
+  letter-spacing: 0.01em;
+  margin-top: 6px;
+}
+.cream .h-cover { color: var(--olive); }
+.dark .h-cover { color: var(--on-dark); }
+
+.h-body {
+  font-family: 'Noto Serif TC', serif;
+  font-weight: 900;
+  font-size: 19px;
+  line-height: 1.45;
+  letter-spacing: 0.01em;
+}
+.cream .h-body { color: var(--olive); }
+.dark .h-body { color: var(--on-dark); }
+
+.divider {
+  width: 26px;
+  height: 2px;
+  margin: 10px 0 12px;
+}
+.cream .divider { background: var(--olive); }
+.dark .divider { background: var(--on-dark-mute); }
+
+/* Body */
+.p {
+  font-family: 'Noto Serif TC', serif;
+  font-size: 11.5px;
+  line-height: 1.85;
+  margin-bottom: 6px;
+}
+.cream .p { color: var(--on-cream-dim); }
+.dark .p { color: var(--on-dark-dim); }
+
+.hl { font-weight: 700; }
+.cream .hl { color: var(--on-cream); }
+.dark .hl { color: var(--on-dark); }
+
+/* Numbered list */
+.num-list { display: flex; flex-direction: column; }
+
+.num-item {
+  display: flex;
+  gap: 12px;
+  padding: 9px 0;
+  border-bottom: 1px solid;
+}
+.num-item:last-child { border-bottom: none; }
+.cream .num-item { border-color: var(--line-cream-soft); }
+.dark .num-item { border-color: var(--line-dark-soft); }
+
+.num-tag {
+  font-family: 'Inter', sans-serif;
+  font-size: 10px;
+  letter-spacing: 0.15em;
+  flex-shrink: 0;
+  margin-top: 3px;
+  width: 18px;
+}
+.cream .num-tag { color: var(--olive); }
+.dark .num-tag { color: var(--on-dark-mute); }
+
+.num-text {
+  font-family: 'Noto Serif TC', serif;
+  font-size: 11.5px;
+  line-height: 1.7;
+}
+.cream .num-text { color: var(--on-cream-dim); }
+.dark .num-text { color: var(--on-dark-dim); }
+
+.num-text b { font-weight: 700; }
+.cream .num-text b { color: var(--on-cream); }
+.dark .num-text b { color: var(--on-dark); }
+
+/* Bullet list */
+.bullet-list { display: flex; flex-direction: column; }
+
+.bullet-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 9px 0;
+  border-bottom: 1px solid;
+}
+.bullet-item:last-child { border-bottom: none; }
+.cream .bullet-item { border-color: var(--line-cream-soft); }
+.dark .bullet-item { border-color: var(--line-dark-soft); }
+
+.bullet-spark {
+  font-size: 11px;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.cream .bullet-spark { color: var(--olive); }
+.dark .bullet-spark { color: var(--on-dark-mute); }
+
+.bullet-cat {
+  font-family: 'Noto Serif TC', serif;
+  font-weight: 700;
+  font-size: 11.5px;
+  flex-shrink: 0;
+  letter-spacing: 0.04em;
+}
+.cream .bullet-cat { color: var(--on-cream); }
+.dark .bullet-cat { color: var(--on-dark); }
+
+.bullet-text {
+  font-family: 'Noto Serif TC', serif;
+  font-size: 11px;
+  line-height: 1.55;
+}
+.cream .bullet-text { color: var(--on-cream-dim); }
+.dark .bullet-text { color: var(--on-dark-dim); }
+
+/* Prompt card */
+.prompt-card {
+  border: 1px solid;
+  border-radius: 8px;
+  padding: 12px 14px;
+  margin: 4px 0 10px;
+}
+.cream .prompt-card {
+  background: rgba(61,79,42,0.05);
+  border-color: var(--line-cream);
+}
+.dark .prompt-card {
+  background: rgba(255,255,255,0.04);
+  border-color: var(--line-dark);
+}
+
+.prompt-row { margin-bottom: 9px; }
+.prompt-row:last-child { margin-bottom: 0; }
+
+.prompt-label {
+  font-family: 'Noto Serif TC', serif;
+  font-size: 9px;
+  letter-spacing: 0.18em;
+  margin-bottom: 3px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.cream .prompt-label { color: var(--on-cream-mute); }
+.dark .prompt-label { color: var(--on-dark-mute); }
+
+.prompt-label::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+}
+.cream .prompt-label::after { background: var(--line-cream-soft); }
+.dark .prompt-label::after { background: var(--line-dark-soft); }
+
+.prompt-text {
+  font-family: 'Noto Serif TC', serif;
+  font-size: 11px;
+  line-height: 1.55;
+}
+.cream .prompt-text { color: var(--on-cream); }
+.dark .prompt-text { color: var(--on-dark); }
+
+/* Quote (置底引言) */
+.quote {
+  margin-top: auto;
+  border-left: 2px solid;
+  padding: 4px 0 4px 12px;
+}
+.cream .quote { border-color: var(--olive); }
+.dark .quote { border-color: var(--on-dark); }
+
+.qt {
+  font-family: 'Noto Serif TC', serif;
+  font-weight: 700;
+  font-size: 14px;
+  line-height: 1.55;
+  letter-spacing: 0.01em;
+}
+.cream .qt { color: var(--olive); }
+.dark .qt { color: var(--on-dark); }
+
+/* Cover specific */
+.cover-sub {
+  font-family: 'Noto Serif TC', serif;
+  font-size: 11.5px;
+  line-height: 1.95;
+  margin-top: 14px;
+}
+.cream .cover-sub { color: var(--on-cream-dim); }
+.dark .cover-sub { color: var(--on-dark-dim); }
+
+.signature {
+  font-family: 'Noto Serif TC', serif;
+  font-size: 10px;
+  letter-spacing: 0.45em;
+  margin-top: auto;
+}
+.cream .signature { color: var(--olive); }
+.dark .signature { color: var(--on-dark-dim); }
+
+/* CTA */
+.cta { text-align: center; }
+.cta-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  width: 100%;
+  margin-top: 4px;
+}
+
+.cta-eyebrow {
+  font-family: 'Noto Serif TC', serif;
+  font-size: 11px;
+  margin-bottom: 12px;
+  letter-spacing: 0.05em;
+}
+.cream .cta-eyebrow { color: var(--on-cream-mute); }
+.dark .cta-eyebrow { color: var(--on-dark-mute); }
+
+.cta-l1 {
+  font-family: 'Noto Serif TC', serif;
+  font-weight: 700;
+  font-size: 17px;
+  margin-bottom: 12px;
+  letter-spacing: 0.06em;
+}
+.cream .cta-l1 { color: var(--on-cream); }
+.dark .cta-l1 { color: var(--on-dark); }
+
+.cta-keyword {
+  font-family: 'Noto Serif TC', serif;
+  font-weight: 900;
+  font-size: 28px;
+  margin-bottom: 14px;
+  letter-spacing: 0.16em;
+  display: inline-block;
+  padding: 4px 18px 6px;
+  border: 2px solid;
+}
+.cream .cta-keyword { color: var(--olive); border-color: var(--olive); }
+.dark .cta-keyword { color: var(--on-dark); border-color: var(--on-dark); }
+
+.cta-l2 {
+  font-family: 'Noto Serif TC', serif;
+  font-weight: 700;
+  font-size: 14px;
+  line-height: 1.65;
+  margin-bottom: 12px;
+}
+.cream .cta-l2 { color: var(--on-cream); }
+.dark .cta-l2 { color: var(--on-dark); }
+
+.cta-divider {
+  width: 26px;
+  height: 1px;
+  margin: 0 auto 10px;
+}
+.cream .cta-divider { background: var(--olive); }
+.dark .cta-divider { background: var(--on-dark-mute); }
+
+.cta-sub {
+  font-family: 'Noto Serif TC', serif;
+  font-size: 11px;
+  line-height: 1.8;
+}
+.cream .cta-sub { color: var(--on-cream-dim); }
+.dark .cta-sub { color: var(--on-dark-dim); }
+
+.hashtags {
+  font-family: 'Inter', sans-serif;
+  font-size: 9px;
+  letter-spacing: 0.04em;
+  margin-top: auto;
+  text-align: center;
+}
+.cream .hashtags { color: var(--on-cream-mute); }
+.dark .hashtags { color: var(--on-dark-mute); }
+
+/* Bottom bar (SHARE / 進度條+張數 / SAVE) */
+.bottom-bar {
+  position: absolute;
+  bottom: 14px;
+  left: 0;
+  right: 0;
+  padding: 0 22px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-family: 'Inter', sans-serif;
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.35em;
+}
+.cream .bottom-bar { color: var(--on-cream-mute); }
+.dark .bottom-bar { color: var(--on-dark-mute); }
+
+.progress-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.progress {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  transition: all 0.3s;
+}
+.cream .dot { background: rgba(42,40,35,0.22); }
+.cream .dot.active { width: 16px; border-radius: 2px; background: var(--olive); }
+.dark .dot { background: rgba(242,239,230,0.3); }
+.dark .dot.active { width: 16px; border-radius: 2px; background: var(--on-dark); }
+
+.page-num {
+  font-family: 'Inter', sans-serif;
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  font-weight: 500;
+}
+
+/* Swipe arrow（非最後一張） */
+.swipe-arrow {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 16px;
+  pointer-events: none;
+  animation: pulseRight 1.6s ease-in-out infinite;
+  font-family: 'Inter', sans-serif;
+}
+.cream .swipe-arrow { color: var(--olive-soft); }
+.dark .swipe-arrow { color: var(--on-dark-mute); }
+
+@keyframes pulseRight {
+  0%, 100% { transform: translate(0, -50%); opacity: 0.55; }
+  50% { transform: translate(5px, -50%); opacity: 1; }
+}
+
+/* Outer nav */
+.nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: rgba(0,0,0,0.4);
+  border: 1px solid rgba(255,255,255,0.1);
+  color: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  user-select: none;
+  font-size: 18px;
+  font-family: 'Inter', sans-serif;
+  z-index: 20;
+  transition: background 0.2s;
+}
+.nav:hover { background: rgba(0,0,0,0.7); }
+.nav.prev { left: -52px; }
+.nav.next { right: -52px; }
+
+.foot-line {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-family: 'Inter', sans-serif;
+  font-size: 11px;
+  color: rgba(40,40,40,0.55);
+  letter-spacing: 0.04em;
+  margin-top: 4px;
+}
+
+.foot-line .sep {
+  display: inline-block;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: rgba(40,40,40,0.28);
+}
+
+.foot-line .counter { font-weight: 600; color: rgba(40,40,40,0.7); }
+.foot-line .hint { color: rgba(40,40,40,0.5); }
+
+@media (max-width: 540px) {
+  .ig-shell {
+    width: 92vw;
+    height: calc(92vw * 1.25);
+    max-width: 400px;
+    max-height: 500px;
+  }
+  .nav.prev { left: 4px; }
+  .nav.next { right: 4px; }
+}
+</style>
+</head>
+<body>
+
+<div class="ig-shell">
+  <button class="nav prev" onclick="go(-1)" aria-label="prev">‹</button>
+  <button class="nav next" onclick="go(1)" aria-label="next">›</button>
+
+  <!-- Slide 1: Cover (CREAM) -->
+  <div class="slide cream active">
+    <div class="header-row">
+      <div class="handle">@54jingyi</div>
+      <div class="eyebrow">AI 教學 · #36</div>
+    </div>
+    <h1 class="h-cover">用Claude生成100個選題，<br>篩出最適合你帳號的20個</h1>
+    <div class="cover-sub">
+      選題沒做好，<br>發再多也是白費。<br>這張教你用系統取代靈感。
+    </div>
+    <div class="signature">底氣實驗室</div>
+    <div class="swipe-arrow">›</div>
+    <div class="bottom-bar">
+      <span>SHARE</span>
+      <div class="progress-wrap">
+        <div class="progress">
+          <span class="dot active"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span>
+        </div>
+        <span class="page-num">1/7</span>
+      </div>
+      <span>SAVE</span>
+    </div>
+  </div>
+
+  <!-- Slide 2: 問題診斷 (DARK) -->
+  <div class="slide dark">
+    <div class="header-row">
+      <div class="handle">@54jingyi</div>
+      <div class="eyebrow">問題診斷</div>
+    </div>
+    <h2 class="h-body">靠感覺想主題<br>的三大代價</h2>
+    <div class="divider"></div>
+    <div class="num-list">
+      <div class="num-item">
+        <div class="num-tag">01</div>
+        <div class="num-text">每次發文前都從零想，<b>拖延變成日常</b>，更新頻率直接崩掉。</div>
+      </div>
+      <div class="num-item">
+        <div class="num-tag">02</div>
+        <div class="num-text">主題跟著情緒走，<b>帳號定位模糊</b>，演算法讀不懂你在做什麼。</div>
+      </div>
+      <div class="num-item">
+        <div class="num-tag">03</div>
+        <div class="num-text">你以為「應該有人看」，但<b>沒有數據支撐</b>，白做機率超過七成。</div>
+      </div>
+    </div>
+    <div class="quote">
+      <div class="qt">感覺不是策略，選題需要系統。</div>
+    </div>
+    <div class="swipe-arrow">›</div>
+    <div class="bottom-bar">
+      <span>SHARE</span>
+      <div class="progress-wrap">
+        <div class="progress">
+          <span class="dot"></span><span class="dot active"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span>
+        </div>
+        <span class="page-num">2/7</span>
+      </div>
+      <span>SAVE</span>
+    </div>
+  </div>
+
+  <!-- Slide 3: 指令結構 (CREAM) -->
+  <div class="slide cream">
+    <div class="header-row">
+      <div class="handle">@54jingyi</div>
+      <div class="eyebrow">指令結構</div>
+    </div>
+    <h2 class="h-body">讓Claude生成100個選題<br>的提示詞架構</h2>
+    <div class="divider"></div>
+    <div class="prompt-card">
+      <div class="prompt-row">
+        <div class="prompt-label">角色設定</div>
+        <div class="prompt-text">你是 [帳號定位] 的內容策略師</div>
+      </div>
+      <div class="prompt-row">
+        <div class="prompt-label">受眾描述</div>
+        <div class="prompt-text">受眾是 [年齡 / 職業 / 核心困境]</div>
+      </div>
+      <div class="prompt-row">
+        <div class="prompt-label">輸出格式</div>
+        <div class="prompt-text">生成100個選題，附痛點標籤<br>與預估情緒共鳴分 (1-10)</div>
+      </div>
+    </div>
+    <div class="quote">
+      <div class="qt">結構決定品質，提示詞是你的模具。</div>
+    </div>
+    <div class="swipe-arrow">›</div>
+    <div class="bottom-bar">
+      <span>SHARE</span>
+      <div class="progress-wrap">
+        <div class="progress">
+          <span class="dot"></span><span class="dot"></span><span class="dot active"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span>
+        </div>
+        <span class="page-num">3/7</span>
+      </div>
+      <span>SAVE</span>
+    </div>
+  </div>
+
+  <!-- Slide 4: 篩選標準 (DARK) -->
+  <div class="slide dark">
+    <div class="header-row">
+      <div class="handle">@54jingyi</div>
+      <div class="eyebrow">篩選標準</div>
+    </div>
+    <h2 class="h-body">三個維度決定<br>一個選題值不值得做</h2>
+    <div class="divider"></div>
+    <div class="bullet-list">
+      <div class="bullet-item">
+        <span class="bullet-spark">✦</span>
+        <span class="bullet-cat">受眾痛點</span>
+        <span class="bullet-text">這個主題有人在搜尋、在問、在煩惱嗎？</span>
+      </div>
+      <div class="bullet-item">
+        <span class="bullet-spark">✦</span>
+        <span class="bullet-cat">你的專業</span>
+        <span class="bullet-text">你能說出別人說不到的角度嗎？</span>
+      </div>
+      <div class="bullet-item">
+        <span class="bullet-spark">✦</span>
+        <span class="bullet-cat">趨勢時機</span>
+        <span class="bullet-text">現在發，演算法正在推這個話題嗎？</span>
+      </div>
+    </div>
+    <div class="quote">
+      <div class="qt">三個圈都有交集，才值得排進日曆。</div>
+    </div>
+    <div class="swipe-arrow">›</div>
+    <div class="bottom-bar">
+      <span>SHARE</span>
+      <div class="progress-wrap">
+        <div class="progress">
+          <span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot active"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span>
+        </div>
+        <span class="page-num">4/7</span>
+      </div>
+      <span>SAVE</span>
+    </div>
+  </div>
+
+  <!-- Slide 5: 實戰拆解 (CREAM) -->
+  <div class="slide cream">
+    <div class="header-row">
+      <div class="handle">@54jingyi</div>
+      <div class="eyebrow">實戰拆解</div>
+    </div>
+    <h2 class="h-body">我的20個精選選題<br>是怎麼挑出來的</h2>
+    <div class="divider"></div>
+    <p class="p">Claude生出100個後，先用<span class="hl">情緒共鳴分</span>過濾，只留8分以上。</p>
+    <p class="p">再對照近30天的帳號數據，哪些話題發過有高互動，哪些一碰就死。</p>
+    <p class="p">最後看行事曆：節慶、產業事件、產品週期，把選題卡進對的時間點。</p>
+    <div class="quote">
+      <div class="qt">不是最好的選題，是現在最對的選題。</div>
+    </div>
+    <div class="swipe-arrow">›</div>
+    <div class="bottom-bar">
+      <span>SHARE</span>
+      <div class="progress-wrap">
+        <div class="progress">
+          <span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot active"></span><span class="dot"></span><span class="dot"></span>
+        </div>
+        <span class="page-num">5/7</span>
+      </div>
+      <span>SAVE</span>
+    </div>
+  </div>
+
+  <!-- Slide 6: 執行系統 (DARK) -->
+  <div class="slide dark">
+    <div class="header-row">
+      <div class="handle">@54jingyi</div>
+      <div class="eyebrow">執行系統</div>
+    </div>
+    <h2 class="h-body">選題庫建立後<br>的排程邏輯</h2>
+    <div class="divider"></div>
+    <div class="num-list">
+      <div class="num-item">
+        <div class="num-tag">01</div>
+        <div class="num-text">把20個選題分為<b>教學型、故事型、爭議型</b>三類，交錯排入月曆。</div>
+      </div>
+      <div class="num-item">
+        <div class="num-tag">02</div>
+        <div class="num-text">每週固定一天做「選題健檢」：這週哪支表現好？下週是否需要調換。</div>
+      </div>
+      <div class="num-item">
+        <div class="num-tag">03</div>
+        <div class="num-text">選題庫滾動更新，<b>每月重跑一次Claude生成</b>，補充新素材。</div>
+      </div>
+    </div>
+    <div class="quote">
+      <div class="qt">選題庫是你的內容主場，不是備忘錄。</div>
+    </div>
+    <div class="swipe-arrow">›</div>
+    <div class="bottom-bar">
+      <span>SHARE</span>
+      <div class="progress-wrap">
+        <div class="progress">
+          <span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot active"></span><span class="dot"></span>
+        </div>
+        <span class="page-num">6/7</span>
+      </div>
+      <span>SAVE</span>
+    </div>
+  </div>
+
+  <!-- Slide 7: CTA (CREAM) -->
+  <div class="slide cream cta">
+    <div class="header-row">
+      <div class="handle">@54jingyi</div>
+      <div class="eyebrow">限時福利</div>
+    </div>
+    <div class="cta-content">
+      <div class="cta-eyebrow">想要完整提示詞？</div>
+      <div class="cta-l1">在留言處打上</div>
+      <div class="cta-keyword">底氣</div>
+      <div class="cta-l2">我把100選題生成提示詞<br>直接送給你</div>
+      <div class="cta-divider"></div>
+      <div class="cta-sub">存起來，下次不用再靠感覺。</div>
+    </div>
+    <div class="hashtags">#底氣實驗室 &nbsp; #AI教學 &nbsp; #選題策略 &nbsp; #社群經營 &nbsp; #Claude</div>
+    <div class="bottom-bar">
+      <span>SHARE</span>
+      <div class="progress-wrap">
+        <div class="progress">
+          <span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot active"></span>
+        </div>
+        <span class="page-num">7/7</span>
+      </div>
+      <span>SAVE</span>
+    </div>
+  </div>
+
+</div>
+
+<div class="foot-line">
+  <span class="counter"><span id="cur">1</span> / 7</span>
+  <span class="sep"></span>
+  <span class="hint">← → 鍵切換 · 點擊兩側箭頭 · 觸控滑動</span>
+</div>
+
+<script>
+const slides = document.querySelectorAll('.slide');
+let i = 0;
+
+function show(n) {
+  i = (n + slides.length) % slides.length;
+  slides.forEach((s, idx) => s.classList.toggle('active', idx === i));
+  document.getElementById('cur').textContent = i + 1;
+}
+function go(d) { show(i + d); }
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight') go(1);
+  if (e.key === 'ArrowLeft') go(-1);
+});
+
+let sx = 0;
+const shell = document.querySelector('.ig-shell');
+shell.addEventListener('touchstart', e => sx = e.touches[0].clientX, { passive: true });
+shell.addEventListener('touchend', e => {
+  const dx = e.changedTouches[0].clientX - sx;
+  if (Math.abs(dx) > 30) go(dx < 0 ? 1 : -1);
+}, { passive: true });
+</script>
+</body>
+</html>
